@@ -53,7 +53,9 @@ def lifes_metrics(
     outputs_path: str = experiment_path,
     metrics_path: str = experiment_path,
     compute_stats: bool = False,
-    tau: float = 0.5
+    tau: float = 0.5,
+    *,
+    outputs_file: str | None = None,
 ) -> pd.DataFrame:
     """
     Calculate the metrics for each life in the dataset and save them in a pd.DataFrame
@@ -64,6 +66,7 @@ def lifes_metrics(
         metrics_path:str Path to save the metrics
         compute_stats:bool Whether to compute the mean,median and std of the metrics
         tau (float): quantile level
+        outputs_file (str | None): explicit prediction pickle, overriding directory discovery
 
     Returns:
         pd.DataFrame Metrics DataFrame
@@ -71,7 +74,7 @@ def lifes_metrics(
 
     metrics_df = pd.DataFrame()
 
-    outputs_path = get_most_recent_file(outputs_path, file_pos=config.file_pos)
+    outputs_path = outputs_file or get_most_recent_file(outputs_path, file_pos=config.file_pos)
     outputs_dict = open_element(file_path=outputs_path, filetype="pickle")
     print("-" * 50)
     print(f"Opened outputs_dict at path: {outputs_path}")
