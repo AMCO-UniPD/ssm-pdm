@@ -229,26 +229,15 @@ def multi_plot_predictions_grid(
     plot_dict: dict = {"S4":experiment_path},
     plot_path: str = experiment_path,
     n_last_samples: int = 0,
-    filetype: str = "pdf"
-) -> None:
-    """
-    Extension of plot_predictions_grid that reports the predicted RULs from
-    multiple models in the same grid plot
+    filetype: str = "pdf",
+    *,
+    figsize: tuple[float, float] | None = None,
+    sample_order: list[np.ndarray] | None = None,
+):
+    """Plot multiple models from prediction files or directories and return the figure.
 
-    Parameters:
-    -----------
-    config: ExperimentConfig
-        Experiment configuration object
-    plot_dict (dict)
-        Dictionary containing the informations to produce the plot (model names and output paths)
-    plot_path: str
-        Path to save the plot
-    filetype: str
-        filetype to use for saving the image
-
-    Returns:
-    --------
-        None: the function produces the plot but does not return anything
+    ``sample_order`` optionally gives the retained sample indices in display order
+    for each life; by default the saved order is used.
     """
 
     if config.plot_life_idx is None:
@@ -265,13 +254,19 @@ def multi_plot_predictions_grid(
         print("-"*50)
         print(f"Retrieving outputs for model {model_name} and path \n {output_path}")
         print("-"*50)
-        outputs_path = get_most_recent_file(output_path, file_pos=config.file_pos)
+        outputs_path = output_path if os.path.isfile(output_path) else get_most_recent_file(
+            output_path, file_pos=config.file_pos
+        )
         outputs_dict = open_element(file_path=outputs_path, filetype="pickle")
 
         if "y_pred" in outputs_dict.keys():
             y_pred, y_true = outputs_dict["y_pred"], outputs_dict["y_true"]
         else:
             y_pred, y_true = outputs_dict[f"pred_quantile_{config.quantile_run}"], outputs_dict["y_true"]
+
+        if sample_order is not None:
+            y_pred = [np.asarray(life)[order] for life, order in zip(y_pred, sample_order, strict=True)]
+            y_true = [np.asarray(life)[order] for life, order in zip(y_true, sample_order, strict=True)]
 
         if n_last_samples > 0:
             true = [y_true[i][-n_last_samples:] for i in life_idxs]
@@ -280,7 +275,7 @@ def multi_plot_predictions_grid(
             true = [y_true[i][config.start_idx:config.end_idx] for i in life_idxs]
             pred = [y_pred[i][config.start_idx:config.end_idx] for i in life_idxs]
 
-        pred_dict[model_name] = [pred[i].squeeze() for i in life_idxs]
+        pred_dict[model_name] = [life.squeeze() for life in pred]
 
     if not config.full_life:
         mask = [true[i] != 0 for i in range(len(true))]
@@ -288,10 +283,9 @@ def multi_plot_predictions_grid(
         mask = [np.ones(len(t), dtype=bool) for t in true]
 
     # Produce the plot
-    if config.nrows == config.ncols == 1:
-        fig, axs = plt.subplots(config.nrows, config.ncols, figsize=(10, 8))
-    else:
-        fig, axs = plt.subplots(config.nrows, config.ncols, figsize=(50, 20))
+    if figsize is None:
+        figsize = (10, 8) if config.nrows == config.ncols == 1 else (50, 20)
+    fig, axs = plt.subplots(config.nrows, config.ncols, figsize=figsize)
 
     cmap = plt.get_cmap("tab10")
     colors = [cmap(i) for i in range(len(plot_dict))]
@@ -345,6 +339,9 @@ def multi_plot_predictions_grid(
         print("#" * 50)
         print(f"Plot saved at: {plot_path}")
         print("#" * 50)
+
+    return fig
+
 
 def plot_prediction_interval(
     config: ExperimentConfig,

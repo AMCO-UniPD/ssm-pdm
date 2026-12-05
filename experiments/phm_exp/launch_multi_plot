@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 
+if [[ ${1:-} == --f3 ]]; then
+  shift
+  script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+  exec "${PYTHON:-python}" "$script_dir/plot_f3_rul_comparison.py" "$@"
+fi
+
 script_path="multi_standard_plot.py"
 
 source "./phm_exp_config"

@@ -65,6 +65,19 @@ def test_incomplete_or_changed_artifacts_are_rejected(run_dir):
         report.prediction_files(run_dir, "S4D")
 
 
+def test_tail_rmse_scores_terminal_zero_but_not_padding(tmp_path):
+    path = tmp_path / "combined.pickle"
+    true = np.array([4.0, 4.0, 4.0, 2.0, 0.0, 0.0])
+    # Index 4 is a real terminal zero; only index 5 is padding.
+    pred = np.array([99.0, 99.0, 99.0, 2.0, 4.0, 999.0])
+    path.write_bytes(pickle.dumps({"y_true": [true, true], "y_pred": [pred, pred]}))
+    np.testing.assert_array_equal(
+        report.tail_life_rmse(path, ([5, 5], 3), 2), [2.83, 2.83]
+    )
+    with pytest.raises(ValueError, match="Cannot score 6"):
+        report.tail_life_rmse(path, ([5, 5], 3), 6)
+
+
 def test_missing_fold_quantile_is_rejected(run_dir):
     path = run_dir / "manifest.json"
     manifest = read_json(path)
